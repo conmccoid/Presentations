@@ -1,0 +1,391 @@
+\documentclass[10pt]{beamer}
+
+\usetheme{McMaster}
+\usepackage{math}
+
+%===Specific for this talk===%
+\usepackage{algorithm,algorithmicx,algpseudocode}
+\DeclareMathOperator{\iaa}{IAA} % paper specific
+\newtheorem{proposition}{Proposition}
+\newcommand{\vecw}{\left ( \vec{w}_i^n \right )^\top}
+\newcommand{\Aij}{\left ( \hat{A} + E_{i \to j}^{n} \right )^{-1}}
+\newcommand{\AijE}{\Aij E_{i \to j}^{n}}
+\DeclareMathOperator{\Span}{span}
+\DeclareMathOperator{\argmin}{argmin}
+\usepackage{tikz, pgfplots}
+\usepackage{tikz-3dplot}
+\usetikzlibrary{decorations.pathreplacing,positioning,calc,intersections,3d,shapes.geometric,shapes,chains,math,fit,backgrounds}
+
+\tikzset{
+	pics/starred/.style={code={
+		\filldraw[magenta] (0,0) -- (0,1) -- (1,1) -- (1,0) -- cycle;
+		\filldraw[black, opacity=0.2] (0,1) -- (1,0) -- (0,0) -- cycle;
+		\filldraw[black, opacity=0.4] (0,0) -- (1,1) -- (0,1) -- cycle;
+%		\filldraw[red] (0,0) -- (0.5,0.5) -- (0,1) -- cycle;
+%		\filldraw[blue] (0,1) -- (0.5,0.5) -- (1,1) -- cycle;
+%		\filldraw[green] (1,1) -- (0.5,0.5) -- (1,0) -- cycle;
+%		\filldraw[yellow] (1,0) -- (0.5,0.5) -- (0,0) -- cycle;
+%		\filldraw[black, opacity=0.3] (1,0) -- (1,1) -- (0.5,1) -- (0.5,0) -- cycle;
+%		\node[star, fill=magenta!30!black] at (0.5,0.5) {};
+	}}
+}
+
+%===School colours===%
+\definecolor{MacMaroon}{HTML}{7A003C} % Primary (dark)
+\definecolor{UnigePink}{RGB}{207,0,99}
+\definecolor{UnigeGreen}{RGB}{0,126,100}
+\definecolor{SFURed}{HTML}{CC0633}
+\definecolor{SFUDarkRed}{HTML}{A6192E}
+\definecolor{uLavalGold}{RGB}{255,193,3}
+\definecolor{uLavalRed}{RGB}{227,5,19}
+
+\title{Globalization techniques for MSPIN on phase-field fracture models}
+\author{Conor McCoid}
+\institute{Joint work with Blaise Bourdin at McMaster University}
+\date{December 10th, 2026}
+
+\renewcommand*{\thefootnote}{\fnsymbol{footnote}}
+
+\begin{document}
+
+\maketitle
+
+%% ASPIN/MSPIN/RASPEN
+%\begin{frame}{Schwarz as a fixed point iteration}
+%
+%Schwarz methods can be represented as fixed point iterations:
+%\begin{equation*}
+%	u^{n+1} = g \left ( u^{n-1} \right ),
+%\end{equation*}
+%where $g(u)$ represents one iteration of a Schwarz method that takes boundary data from the input $u$.
+%
+%The fixed point of $g$ is the solution on the first subdomain.
+%This is also the root of the function $f(u) = g(u) - u$.
+%We apply Newton's method:
+%\begin{equation*}
+%	u^* = u^{n-1} - J(u^{n-1})^{-1} f(u^{n-1}),
+%\end{equation*}
+%where $J$ is the Jacobian of the function $f$.
+%\end{frame}
+%
+%\begin{frame}{Schwarz-Preconditioned Newton methods (Cai \& Keyes, 2001)}
+%
+%This is equivalent to preconditioning Newton's method with a Schwarz method.
+%
+%Let
+%\begin{equation*}
+%	f(u) = \begin{bmatrix} f_1(u_1, u_2) \\ f_2(u_1,u_2) \end{bmatrix}.
+%\end{equation*}
+%Then Newton's method tells us to solve the nonlinear problem
+%\begin{equation*}
+%	\begin{bmatrix} J_{11}^{(n+1)} & J_{12}^{(n+1)} \\ J_{21}^{(n+1)} & J_{22}^{(n+1)} \end{bmatrix} \begin{bmatrix} u_1^{n+1} - u_1^n \\ u_2^{n+1} - u_2^n \end{bmatrix} = \begin{bmatrix} f_1 \\ f_2 \end{bmatrix},
+%\end{equation*}
+%where $J_{ij}^{(n+1)}$ is the derivative of $f_i$ with respect to $u_j$ evaluated at $u_1^{n+1}$ and $u_2^{n+1}$.
+%\end{frame}
+%
+%\begin{frame}{Schwarz-Preconditioned Newton methods (Cai \& Keyes, 2001)}
+%
+%Preconditioning this with a parallel Schwarz method tells us to solve
+%\begin{equation*}
+%	\begin{bmatrix} J_{11}^{(n+1)} \\ & J_{22}^{(n+1)} \end{bmatrix} \begin{bmatrix} u_1^{n+1} - u_1^n \\ u_2^{n+1} - u_2^n \end{bmatrix} = \begin{bmatrix} f_1 \\ f_2 \end{bmatrix} - \begin{bmatrix} & J_{12}^{(n)} \\ J_{21}^{(n)} \end{bmatrix} \begin{bmatrix} u_1^{n} - u_1^{n-1} \\ u_2^{n} - u_2^{n-1} \end{bmatrix},
+%\end{equation*}
+%and completing the iteration by solving
+%\begin{equation*}
+%	\begin{bmatrix} J_{11}^{(n+1)} \\ & J_{22}^{(n+1)} \end{bmatrix}^{-1} \begin{bmatrix} J_{11}^{(n+1)} & J_{12}^{(n+1)} \\ J_{21}^{(n+1)} & J_{22}^{(n+1)} \end{bmatrix} \begin{bmatrix} u_1^* - u_1^n \\ u_2^* - u_2^n \end{bmatrix}
+%	= \begin{bmatrix} f_1(u_1^{n+1},u_2^{n+1}) \\ f_2(u_1^{n+1},u_2^{n+1}) \end{bmatrix}.
+%\end{equation*}
+%
+%\end{frame}
+
+% phasefield
+\begin{frame}{Brittle fracture}
+
+\begin{figure}
+\includegraphics[width=0.8\textwidth]{FIG/BrittleFracture.png}
+\caption{Crack propagation in brittle material, image taken from paper by Blaise Bourdin} % nb: cite?
+\end{figure}
+\end{frame}
+
+% phase-field fracture model
+\begin{frame}{Phasefield fracture model}
+
+\begin{equation*}
+	E_\ell(u,\alpha) = \int \frac{1}{2} (1 - \alpha)^2 A e(u) \cdot e(u) dx + \frac{G_c}{4 c_w} \int \frac{w(\alpha)}{\ell} + \ell \abs{\nabla \alpha}^2 dx
+\end{equation*}
+\begin{itemize}
+\item $u$ is a vector field which defines the displacement
+\item $\alpha$ is a scalar field that is 0 away from the crack and 1 on the crack
+\item $e(u)$ is the strain tensor, $A$ the stiffness tensor
+\item $\ell$ determines the accuracy of the approximation of the Hausdorff measure of the crack
+\item $w(0)=0$, $w(1)=1$, $w'(x) \geq 0$, $w \in C^1(0,1)$, $c_w = \int_0^1 \sqrt{w(s)} ds$
+\item $G_c$ is the critical energy release rate
+\item The model is quasi-static: energy is minimized for a given time step/external work, then the model steps forward in time
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Alternate minimization}
+
+Cracks propagate to minimize $E_\ell(u,\alpha)$.
+To model this, we then need to minimize over both $u$ and $\alpha$:
+\begin{equation*}
+	\begin{bmatrix} F(u,v) \\ G(u,v) \end{bmatrix} = \begin{bmatrix} \dx{}{u} E_\ell(u,\alpha) \\ \dx{}{\alpha} E_\ell(u,\alpha) \end{bmatrix} = \begin{bmatrix} 0 \\ 0 \end{bmatrix}.
+\end{equation*}
+
+The energy $E_\ell$ is not convex in both variables, but it is convex if either $u$ or $\alpha$ is kept constant.
+This leads to alternate minimization.
+\begin{algorithm}[H]
+	\caption{Alternate Minimization (AltMin)}
+	\begin{algorithmic}[1]
+		\State Make initial guess $\alpha_0$ and set $n=0$
+		\While{$\norm{\alpha_{n+1} - \alpha_n}$ is greater than tolerance}
+			\State Find $u_{n+1} = \argmin_u E_\ell(u, \alpha_n)$
+			\State Find $\alpha_{n+1} = \argmin_\alpha E_\ell(u_{n+1},\alpha)$
+		\EndWhile
+	\end{algorithmic}
+\end{algorithm}
+\href{PLOT_GD_AltMinAnimation.mp4}{\textcolor{blue}{(animation)}}
+\end{frame}
+
+% MSPIN
+\begin{frame}{Applying Newton (Kopanicakova, Kothari \& Krause, 2023)}
+
+AltMin can be thought of as a fixed point iteration over $\alpha$:
+\begin{equation*}
+	\alpha_{n+1} = \text{AltMin}(\alpha_n),
+\end{equation*}
+which stops when $\alpha_{n+1}$ is sufficiently close to $\alpha_n$.
+
+To accelerate the otherwise linear convergence, we can apply Newton's method to AltMin($\alpha$) - $\alpha$ after the minimization steps:
+\begin{equation*}
+	\begin{bmatrix} J_{uu} \\ J_{\alpha u} & J_{\alpha \alpha} \end{bmatrix}^{-1} \begin{bmatrix} J_{uu} & J_{u \alpha} \\ J_{\alpha u} & J_{\alpha \alpha} \end{bmatrix} \begin{bmatrix} u_* - u_n \\ \alpha_* - \alpha_n \end{bmatrix} = \begin{bmatrix} u_{n+1} - u_n \\ \alpha_{n+1} - \alpha_n \end{bmatrix},
+\end{equation*}
+where $J_{ij}$ is the second derivative of $E_\ell(u,\alpha)$ with respect to $i$ then $j$.
+
+In practice, we solve this system inexactly and usually with some kind of backtracking to globalize Newton's method.
+The resulting method is called multiplicative Schwarz preconditioning inexact Newton's method (MSPIN).
+\end{frame}
+
+\begin{frame}{Globalization techniques}
+
+Newton's method needs globalization techniques to converge when the starting guess is far from a minimum.
+The default choice is cubic backtracking:
+\begin{algorithm}[H]
+\caption{Cubic backtracking}
+\begin{algorithmic}[1]
+\State Inputs: current iterate $x_c$, search direction $p$, objective function $F(x)$
+\State Set $\lambda_0 = 1$
+\State Set $\lambda_1$ such that $x_p = x_c + \lambda_1 p$ minimizes the quadratic polynomial interpolating $F(x_c)$, $F(x_c + p)$ and $\nabla F(x_c)^\top p$
+\While{$F(x_c + \lambda_1 p) \geq F(x_c)$ and $\norm{p} <$ some tolerance}
+	\State Set $\lambda_2$ such that $x_c + \lambda_2 p$ minimizes the cubic polynomial interpolating $F(x_c)$, $F(x_c + \lambda_0 p)$, $F(x_c + \lambda_1 p)$ and $\nabla F(x_c)^\top p$
+	\State $\lambda_0 \gets \lambda_1$, $\lambda_1 \gets \lambda_2$
+\EndWhile
+\end{algorithmic}
+\end{algorithm}
+\end{frame}
+
+% parallelogram
+\begin{frame}
+\frametitle{Parallelogram minimization}
+
+MSPIN is well-suited for a new kind of globalization technique because it requires finding two solutions for the same problem:
+\begin{itemize}
+\item the result from multiplicative Schwarz/AltMin, $x_c + q$, and;
+\item the result from the Newton's method step, $x_c + p$.
+\end{itemize}
+This gives us two directions to look in, meaning we should seek our minimum in a parallelogram.
+
+\centering
+\begin{tikzpicture}
+	\node[below left] at (0,0) {$x_c$};
+	\node[below right] at (3,0) {$x_c + p$};
+	\node[above left] at (1,2) {$x_c + q$};
+	\node[above right] at (4,2) {$x_c + p + q$};
+	\draw (0,0) -- (3,0) -- (4,2) -- (1,2) -- cycle;
+\end{tikzpicture}
+
+\end{frame}
+
+\begin{frame}
+\frametitle{Parallelogram minimization}
+
+Given an objective function $F(x)$, minimize the polynomial $P(\alpha,\beta) = a \alpha^2 + b \alpha \beta + c\beta^2 + d \alpha + e \beta + f$, where
+\begin{align*}
+	f = & F(x_c),
+	& e = & \nabla F(x_c)^\top p,
+	& d = & \nabla F(x_c)^\top q,
+	\\ c = & F(x_c + p) - e - f,
+	& a = & F(x_c + q) - c - f,
+\end{align*}
+\begin{equation*}
+	b = F(x_c + p + q) - F(x_c + p) - F(x_c + q) + f,
+\end{equation*}
+in the region where $0 < \alpha, \beta < 1$.
+\begin{equation*}
+	\begin{bmatrix} \alpha_{\text{min}} \\ \beta_{\text{min}} \end{bmatrix} \in \set{ \begin{bmatrix} \frac{-2cd + be}{4ac - b^2} \\ \frac{-2ae + bd}{4ac - b^2} \end{bmatrix}, 
+	\begin{bmatrix} 0 \\ -\frac{e}{2c} \end{bmatrix}, \begin{bmatrix} -\frac{d}{2a} \\ 0 \end{bmatrix}, \begin{bmatrix} 1 \\ -\frac{e + b}{2c} \end{bmatrix}, \begin{bmatrix} -\frac{d + b}{2a} \\ 1 \end{bmatrix}, 
+	\begin{bmatrix} 0 \\ 1 \end{bmatrix}, \begin{bmatrix} 1 \\ 0 \end{bmatrix}, \begin{bmatrix} 1 \\ 1 \end{bmatrix} }
+\end{equation*}
+Our new minimum is $x_n = x_c + \alpha_{\text{min}} q + \beta_{\text{min}} p$.
+\end{frame}
+
+\begin{frame}
+\frametitle{Parallelogram minimization}
+
+Restricting the minimum to the parallelogram ensures the step size is relatively stable, but severely restricts the rate of convergence.
+
+Instead, check the convexity of the quadratic polynomial interpolant.
+\begin{itemize}
+\item If $P(\alpha,\beta)$ is convex and has a minimum ($a>0$ and $4ac - b^2>0$), minimize $P$ globally:
+\begin{equation*}
+	\begin{bmatrix} \alpha_{\text{min}} \\ \beta_{\text{min}} \end{bmatrix} = \begin{bmatrix} \frac{-2cd + be}{4ac - b^2} \\ \frac{-2ae + bd}{4ac - b^2} \end{bmatrix}
+\end{equation*}
+\item Otherwise, choose the minimum of AltMin, MSPIN, and the third corner:
+\begin{equation*}
+	\begin{bmatrix} \alpha_{\text{min}} \\ \beta_{\text{min}} \end{bmatrix} \in \set{
+	\begin{bmatrix} 0 \\ 1 \end{bmatrix}, \begin{bmatrix} 1 \\ 0 \end{bmatrix}, \begin{bmatrix} 1 \\ 1 \end{bmatrix} }
+\end{equation*}
+\end{itemize}
+
+\end{frame}
+
+% new methods
+\begin{frame}
+\frametitle{Triangle minimization}
+
+To construct a higher order interpolant, we need to add more points while still using only our two directions.
+Let's make a P2 finite element:
+\centering
+\begin{tikzpicture}
+	\node[below left] at (0,0) {$x_c$};
+	\node[below] at (1.5,0) {$x_c + p$};
+	\node[below right] at (3,0) {$x_c + 2p$};
+	\node[above left] at (1,1) {$x_c + q$};
+	\node[above] at (2,2) {$x_c + 2q$};
+	\node[above right] at (2.5,1) {$x_c + p + q$};
+	\draw (0,0) -- (3,0) -- (2,2) -- cycle;
+	\filldraw[blue, opacity=0.2] (0,0)--(1.5,0)--(2.5,1)--(1,1)--cycle;
+\end{tikzpicture}
+\begin{align*}
+	f = F(\vec{x}), \qquad
+	b = F(\vec{x} + \vec{q} + \vec{p}) + f - F(\vec{x} + \vec{q}) - F(\vec{x} + \vec{p}), \\
+	a = \frac{1}{2} \left ( F(\vec{x} + 2 \vec{q}) + f \right ) - F(\vec{x} + \vec{q}), \qquad
+	d = F(\vec{x} + \vec{q}) - f - a, \\
+	c = \frac{1}{2} \left ( F(\vec{x} + 2 \vec{p}) + f \right ) - F(\vec{x} + \vec{p}), \qquad
+	e = F(\vec{x} + \vec{p}) - f - c.
+\end{align*}
+
+\end{frame}
+
+\begin{frame}
+\frametitle{Tetrahedron minimization}
+
+Lastly, add another direction to expand the search to 3D.
+Let $\vec{r}$ be the AltMin step in only the damage variables, i.e. the part of $\vec{q}$ that changes damage.
+
+We're then looking for a 3D interpolant $Q$:
+\begin{equation*}
+	Q(\alpha, \beta, \gamma) = a \alpha^2 + b \beta^2 + c \gamma^2 + d \alpha \beta + e \beta \gamma + f \alpha \gamma + g \alpha + h \beta + i \gamma + j.
+\end{equation*}
+These coefficients are equal to
+\begin{align*}
+	j = F(\vec{x}), \qquad
+	d = F(\vec{x} + \vec{p} + \vec{q}) - F(\vec{x} + \vec{q}) - F(\vec{x} + \vec{p}) + j, \\
+	e = F(\vec{x} + \vec{r} + \vec{p}) - F(\vec{x} + \vec{p}) - F(\vec{x} + \vec{r}) + j, \\
+	F = F(\vec{x} + \vec{q} + \vec{r}) - F(\vec{x} + \vec{r}) - F(\vec{x} + \vec{q}) + j,\\
+	a = \frac{1}{2} \left ( F(\vec{x} + 2 \vec{q}) - 2 F(\vec{x} + \vec{q}) + j \right ), \qquad
+	g = F(\vec{x} + \vec{q}) - j - a, \\
+	b = \frac{1}{2} \left ( F(\vec{x} + 2 \vec{p}) - 2 F(\vec{x} + \vec{p}) + j \right ), \qquad
+	h = F(\vec{x} + \vec{p}) - j - b, \\
+	c = \frac{1}{2} \left ( F(\vec{x} + 2 \vec{r}) - 2 F(\vec{x} + \vec{r}) + j \right ), \qquad
+	i = F(\vec{x} + \vec{r}) - j - c.
+\end{align*}
+
+\end{frame}
+\begin{frame}
+\frametitle{Tetrahedron minimization}
+
+\begin{equation*}
+	Q(\alpha, \beta, \gamma) = a \alpha^2 + b \beta^2 + c \gamma^2 + d \alpha \beta + e \beta \gamma + f \alpha \gamma + g \alpha + h \beta + i \gamma + j
+\end{equation*}
+
+The minimum occurs at the solution to the following system:
+\begin{equation*}
+	\begin{bmatrix} 2a & d & f \\ d & 2b & e \\ f & e & 2c \end{bmatrix} \begin{bmatrix} \alpha \\ \beta \\ \gamma \end{bmatrix} = - \begin{bmatrix} g \\ h \\ i \end{bmatrix},
+\end{equation*}
+but only if the matrix of this system is positive definite.
+
+Otherwise, this critical point is a saddle point or a maximum.
+In this case, choose the next step from one of the 10 points on the tetrahedron.
+
+\end{frame}
+
+% CTFM example
+\begin{frame}
+\frametitle{Example calculations}
+
+\begin{figure}
+	\includegraphics[height=18em]{FIG/EX_CTFM_AltMin01.png}
+	\includegraphics[height=18em]{FIG/EX_CTFM_AltMin02.png}
+	\includegraphics[height=18em]{FIG/EX_CTFM_AltMin03.png}
+\end{figure}
+
+\end{frame}
+
+\begin{frame}
+\frametitle{Energy vs time}
+\begin{figure}
+	\includegraphics[width=\textwidth]{FIG/FIG_CTFM_energy2.pdf}
+\end{figure}
+\end{frame}
+
+\begin{frame}
+\frametitle{Differences in energy for interpolant methods}
+\begin{figure}
+	\includegraphics[width=\textwidth]{FIG/FIG_CTFM_energy3.pdf}
+\end{figure}
+\end{frame}
+
+\begin{frame}
+\frametitle{Compute time}
+\begin{figure}
+	\includegraphics[width=\textwidth]{FIG/FIG_CTFM_time2.pdf}
+\end{figure}
+\end{frame}
+
+\begin{frame}
+\frametitle{Number of outer iterations}
+\begin{figure}
+	\includegraphics[width=\textwidth]{FIG/FIG_CTFM_outerIts2.pdf}
+\end{figure}
+\end{frame}
+
+\begin{frame}
+\frametitle{Average number of inner iterations per outer iteration}
+\begin{figure}
+	\includegraphics[width=\textwidth]{FIG/FIG_CTFM_innerIts3.pdf}
+\end{figure}
+\end{frame}
+
+\begin{frame}
+\frametitle{Summary}
+
+\begin{itemize}
+\item Newton-Schwarz methods need globalization techniques to stabilize them for difficult problems
+\item Cubic backtracking was too restrictive, finding only nearby local minima
+\item Interpolant minimization combines both the Newton and Schwarz directions; these methods take fewer outer iterations, but are more costly per iteration
+\end{itemize}
+
+\end{frame}
+
+\begin{frame}
+\frametitle{References}
+\fontsize{10pt}{0}{
+\begin{itemize}
+\item Bourdin, B. \textbf{Numerical implementation of the variational formulation for quasi-static brittle fracture.} \textit{Interfaces and Free Boundaries} 9 (2007).
+\item Kopanicakova, A., Kothari, H. \& Krause, R. \textbf{Nonlinear field-split preconditioners for solving monolithic phase-field models of brittle fracture.} \textit{Computer methods in applied mechanics and engineering} 403 (2023).
+\item Cai, X.C. \& Keyes, D.E. \textbf{Nonlinearly preconditioned inexact Newton algorithms.} \textit{SIAM Journal on Scientific Computing} 24 (2002).
+\end{itemize}
+}
+\end{frame}
+
+\end{document}
